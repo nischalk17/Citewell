@@ -12,7 +12,7 @@ IDs refer to the enhancement tables in the analysis (F = functional, T = technic
 | M1 | **Done.** Verified end to end against the live Gemini API. This also found a retired default model and 503 overloads, now fixed. |
 | M2 | **Done** (2.1–2.8). 54 backend tests, 99% coverage on `ingestion` + `retrieval`; 12 frontend tests; CI workflow added but **not yet run on GitHub**. Live injection corpus: 12/12 resisted on `gemini-3.5-flash-lite` (small, mild corpus; not a security guarantee). |
 | M3 | **Core done** (3.1–3.5b): page/offset provenance, sources + citations, abstention gate, map-reduce summaries with cache, LLM-based claim verifier. **Deferred on purpose:** NLI verifier backend (needs a heavy model dependency; add it when the harness exists to justify it), hybrid retrieval (3.6), multi-turn chat (3.7), OCR (3.8). 80 backend tests, 15 frontend tests. Gate threshold (0.2) is provisional and verifier quality is unmeasured: both need the E2 dataset. |
-| M4 | **Started (data side).** 4.1 prerequisites done: 12-document licensed corpus + manifest/fetch script, annotation guidelines, draft-generation, review, validation and test-retest tooling, all tested. **Not done:** your review of the drafts (the dataset is not usable until then), the literature check (4.0), the harness (4.2). |
+| M4 | **Started (data side).** 4.1 prerequisites done: 12-document licensed corpus + manifest/fetch script, annotation guidelines, draft-generation, review, validation and test-retest tooling, all tested. **Literature check (4.0) done.** **Not done:** your review of the drafts (the dataset is not usable until then), the claim-support label layer (4.1b), the harness (4.2). |
 | M5 | Not started |
 
 Deviations from the plan: rate limiting is a small in-memory limiter instead of `slowapi` (no new dependency; per process only); auth is one optional shared key, not OAuth.
@@ -73,7 +73,7 @@ M5 UI work (P1) can start once F2 defines the API shape, in parallel with M4.
 | 3.3 | Abstention gate (F3) | 3.2 | Configurable threshold; false-abstention and false-answer rates measured on E2 (reported, not assumed) |
 | 3.4 | Map-reduce summarisation, cached per `doc_id` (F5); `/summarize` takes `doc_id` | 2.3 | A 200-page PDF summarises without hitting the context limit; no re-upload needed |
 | 3.5 | Pluggable embedder interface (T1) with 2+ English models | 2.1 | Switchable by config; both models run under the same harness |
-| 3.5b | Claim-level verifier (T4): NLI and LLM backends | 3.2 | Unsupported claims are flagged or removed; verifier cost and latency recorded |
+| 3.5b | Claim-level verifier (T4): NLI and LLM backends | 3.2 | Unsupported claims are flagged or removed; verifier cost and latency recorded. *LLM backend done. NLI backend: use **MiniCheck** (the literature check's best candidate); pull it in only as part of 4.4, and run the LLM judge from a **different model family** than the generator.* |
 | 3.6 | Optional: hybrid retrieval + rerank (T2) | E1, 3.5 | **Adopted only if** E1 shows a statistically supported gain; otherwise documented as a negative result |
 | 3.7 | Optional: multi-turn chat (F4) | 2.3 | History-dependent follow-up questions answered correctly in tests |
 | 3.8 | Optional: OCR fallback (F6) | 1.4 | A scanned fixture PDF yields text |
@@ -82,13 +82,14 @@ M5 UI work (P1) can start once F2 defines the API shape, in parallel with M4.
 
 | # | Task | Dependencies | Completion criteria |
 |---|---|---|---|
-| 4.0 | **Literature check** (attribution evaluation, RAG evaluation, abstention, indirect prompt injection) | — | Annotated bibliography; novelty statement revised from "preliminary" to evidence-based |
+| 4.0 | **Literature check** (attribution evaluation, RAG evaluation, abstention, indirect prompt injection) | — | **DONE 2026-12-02** (abstract-level; see `docs/research/literature_review.md`). Result: RQ1 and RQ2 overlap prior work and are reframed as replication/extension; RQ3 dropped; RQ4 is engineering. You still need to read Saxena 2025, Joren 2024, Ding 2026 and MiniCheck in full. |
 | 4.1 | E2: English citation/QA evaluation set (100–200 Q/A, 10–20 mixed-type docs, gold supporting spans, unanswerable and near-miss subset) | — | ≥ 2 annotators; inter-annotator agreement reported; guidelines and licence for release documented |
+| 4.1b | **Claim-support labels for RQ1** (new): sample about 200 to 300 claims from system outputs and label whether each is supported by its cited chunk; blind re-label 25% | 4.2 | Labels, guidelines, self-agreement kappa; without this RQ1 cannot be measured against humans |
 | 4.2 | E1: evaluation harness | 3.2 | One command reproduces a run; each run saves config, model versions, git SHA, per-question outputs |
 | 4.3 | Human-vs-LLM-judge agreement study | 4.1, 4.2 | Judge reliability (e.g., Cohen's κ) reported on the human-labelled subset |
 | 4.4 | E3: ablation of pipelines A–D (RQ1) | 3.5b, 4.2 | Table with CIs (bootstrap) for citation precision/recall, correctness, claim support rate, recall@k, latency, cost |
 | 4.5 | E4: abstention study (RQ2) | 3.3, 4.2 | AUROC/F1 for each abstention method |
-| 4.5b | Optional: RQ3 chunking study, RQ4 injection study | 4.2, 2.7 | Reported against the same harness, or explicitly dropped |
+| 4.5b | RQ4 as engineering: add **datamarking** (Hines 2024) next to delimiting; evaluate both on a BIPIA subset and the local corpus. RQ3 dropped. | 4.2, 2.7 | Attack success and utility cost reported for both defences; no novelty claim; BIPIA licence checked |
 | 4.6 | Write-up: method, results, limitations, threats to validity | 4.4, 4.5 | Reproducible from the repo; negative results included |
 
 ## M5 — Product polish (Phase 5) · ~1–2 weeks (parallel with M4 after 3.2)

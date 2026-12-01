@@ -213,9 +213,17 @@ Not recommended without evidence: agents, fine-tuning, GraphRAG, or multi-model 
 
 Scope note: these are intentionally **not** multilingual or cross-lingual. That area is already covered by your earlier research project.
 
-I have **not** verified novelty. Related work to check first (from memory): RAGAS and ARES (RAG evaluation); ALCE and AttributionBench (attribution/citation evaluation); Self-RAG and CRAG (retrieval-aware generation); AIS ("attributable to identified sources"); work on indirect prompt injection in RAG (e.g. Greshake et al.); BEIR (retrieval benchmarks). A literature search must happen before any "novel" claim.
+**Literature check done (2026-12-02), abstract-level, targeted rather than systematic.** Full findings,
+sources and the verified / unverified split are in [`docs/research/literature_review.md`](docs/research/literature_review.md).
+Headline: **no part of this is a novel algorithm, and RQ1 and RQ2 overlap existing work.** The defensible
+contribution is empirical: a released, licensed, human-reviewed evaluation set for grounded QA over mixed
+real-world PDFs, plus measurements of verifier choice (RQ1) and of a cheap abstention gate against an
+LLM sufficiency check (RQ2). Frame them as replication and extension. The questions below are the
+original wording; the revised versions are in the table at the end of this section.
 
-### RQ1 — Citation fidelity: does post-hoc span verification beat prompt-only citing? (recommended primary)
+### RQ1 — Citation fidelity: does post-hoc span verification beat prompt-only citing? (original wording; **revised below**)
+
+> **Overlap found:** Saxena et al. 2025 (arXiv 2509.21557) already compare generation-time and post-hoc citation on four attribution datasets and recommend a post-hoc-first approach. Post-hoc verification also cannot show citation *faithfulness* (Wallat et al. 2024, arXiv 2412.18004), only correctness.
 
 - **Problem:** LLMs asked to cite often attach citations that do not support the claim. Users trust the citation marker.
 - **Gap (to verify):** Many benchmarks measure attribution on open-domain QA; less is known about how well *cheap, deployable* verification works on *user-supplied PDFs/DOCX* with messy layout.
@@ -230,26 +238,44 @@ I have **not** verified novelty. Related work to check first (from memory): RAGA
 - **Expected contribution:** an empirical comparison of verification strategies on real-world document types, plus a released evaluation set and harness.
 - **Limitations and threats:** small dataset; LLM-judge bias and self-preference (Gemini judging Gemini; mitigate with a different judge model and a human subset); model version drift (pin and record); annotator subjectivity on "supports".
 
-### RQ2 — Calibrated abstention
+### RQ2 — Calibrated abstention (original wording; **revised below**)
+
+> **Closest prior art:** Joren et al., "Sufficient Context" (ICLR 2025, arXiv 2411.06037), uses an LLM sufficiency autorater for selective generation. AbstentionBench (2506.09038) and DeclineCraft (2610.28340) cover abstention benchmarking.
 
 - **Problem:** The system should say "not in the document" exactly when it isn't. How well do retrieval-score thresholds, LLM self-checks and entailment checks predict answerability?
 - **Method:** the same dataset, with unanswerable and near-miss questions as a controlled subset. Compare threshold-based, prompt-based and NLI-based abstention.
 - **Metrics:** abstention F1, AUROC of the answerability score, false-abstention rate, calibration error (ECE).
 - **Limitations:** "answerable" is subjective; score distributions are document-dependent.
 
-### RQ3 (optional) — Structure-aware chunking for real documents
+### RQ3 (optional) — Structure-aware chunking for real documents (**dropped after the literature check**)
 
 - **Problem:** Fixed 600-character splitting ignores headings, tables and page boundaries.
 - **Method:** compare fixed-size, heading/section-aware and page-aware chunking on retrieval recall@k and downstream citation precision.
 - **Limitations:** results may depend heavily on the document mix. Only worth running if the harness shows retrieval is a bottleneck.
 
-### RQ4 (optional) — Robustness to indirect prompt injection
+### RQ4 (optional) — Robustness to indirect prompt injection (**demoted to engineering after the literature check**)
+
+> Citewell's current defence (delimiting plus tag removal) is the weakest variant in Hines et al., "Spotlighting" (arXiv 2403.14720); datamarking is stronger. Indirect injection is established (Greshake 2023, BIPIA 2312.14197).
 
 - **Problem:** Uploaded documents are untrusted input and can contain instructions aimed at the model.
 - **Method:** a corpus of injected documents (instruction override, exfiltration, citation spoofing); compare delimiting and instruction-hierarchy defences, and measure attack success rate against utility cost.
 - **Limitations:** attack coverage is never exhaustive; report "tested against this corpus", not "secure".
 
-These are small, defensible, measurable studies. They are **not** claimed to be novel algorithms. RQ1 and RQ2 share one dataset and harness, which keeps the scope realistic.
+These are small, measurable studies. They are **not** claimed to be novel algorithms. RQ1 and RQ2 share one dataset and harness, which keeps the scope realistic.
+
+### Revised questions after the literature check
+
+| | Revised question | Why |
+|---|---|---|
+| **RQ1** | On user-supplied PDFs (papers, standards, contracts), how do verifiers (LLM judge from a different family, MiniCheck, generic NLI) compare on citation precision, recall, cost and latency, with and without verify-and-flag on top of inline citing? Replication and extension of Saxena et al. | The general comparison is published; verifier choice on messy real documents is the open part, and evidence on verifier transfer is mixed (Ding et al. 2026). |
+| **RQ2** | How far does a retrieval-score gate get compared with a sufficient-context autorater (and both combined) on answerable, unanswerable and near-miss questions? AUROC, risk-coverage, calibration error, closed-book control. | The LLM-autorater route is published; the cheap gate on near-misses is the narrow gap, and a negative result is likely and valid. |
+| RQ3 | Dropped | Prior evidence says structure-aware chunking does not reliably win; LegalBench-RAG already covers CUAD retrieval. |
+| RQ4 | Engineering only | No research gap; add datamarking, evaluate on a BIPIA subset. |
+
+**Label layers.** The current evaluation set (questions, gold answers, evidence quotes) supports RQ2 and
+retrieval/answer metrics. RQ1 additionally needs human labels on *generated* claims (supported by the
+cited chunk or not), about 200 to 300 of them. That layer does not exist yet. Verified citations show
+correctness, never faithfulness.
 
 ---
 
