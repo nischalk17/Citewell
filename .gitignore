@@ -22,3 +22,4 @@ chroma_db/
 # Editor / OS
 .DS_Store
 Thumbs.db
+data/

@@ -4,6 +4,17 @@ Companion to [`PROJECT_ANALYSIS.md`](PROJECT_ANALYSIS.md). **Nothing below has b
 
 IDs refer to the enhancement tables in the analysis (F = functional, T = technical, E = evaluation/research, P = product). Effort is a rough estimate for one developer.
 
+## Progress
+
+| Milestone | Status |
+|---|---|
+| M0 | Done (key rotated by owner) |
+| M1 | **Done.** Verified end to end against the live Gemini API. This also found a retired default model and 503 overloads, now fixed. |
+| M2 | **Done** (2.1–2.8). 54 backend tests, 99% coverage on `ingestion` + `retrieval`; 12 frontend tests; CI workflow added but **not yet run on GitHub**. Live injection corpus: 12/12 resisted on `gemini-3.5-flash-lite` (small, mild corpus; not a security guarantee). |
+| M3–M5 | Not started |
+
+Deviations from the plan: rate limiting is a small in-memory limiter instead of `slowapi` (no new dependency; per process only); auth is one optional shared key, not OAuth.
+
 ## Dependency overview
 
 ```
