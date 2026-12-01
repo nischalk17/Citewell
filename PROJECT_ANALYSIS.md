@@ -54,7 +54,7 @@ Browser (React)                    FastAPI                       External
 
 - **Backend:** Python, FastAPI, Uvicorn, ChromaDB (`chromadb.Client()` = ephemeral in-memory), `langchain-text-splitters`, `pypdf`, `python-docx`, `google-genai`, `python-dotenv`.
 - **Embeddings:** Chroma's default embedding function (implicit; never configured in code). Not explicit, so not controllable or reproducible.
-- **LLM:** `gemini-2.5-flash`, hardcoded in three places.
+- **LLM:** originally `gemini-2.5-flash`, hardcoded in three places. Google has since retired it for new users, so the default is now `gemini-3.5-flash-lite`, configurable via `GEMINI_MODEL` (found during M1 end-to-end testing).
 - **Frontend:** React 19, TypeScript, Vite 7, Axios, Tailwind 4 (declared in the *root* `package.json`, not `frontend/package.json`).
 - **Dependency manifest problems:** `requirements.txt` lists `langchain` and `sentence-transformers` (both unused) and **omits** `fastapi`, `chromadb`, `python-dotenv`, `google-genai`. The README tells users to `pip install` these manually. No versions are pinned.
 

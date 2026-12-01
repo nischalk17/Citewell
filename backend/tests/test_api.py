@@ -93,3 +93,47 @@ def test_cors_allows_dev_origin(client):
 def test_k_is_bounded(client):
     r = client.post("/ask", data={"question": "q", "doc_id": "x", "k": 999})
     assert r.status_code == 422
+
+
+# --- LLM retry behaviour (uses the real `generate`, with a fake Gemini client) ---
+class _FakeModels:
+    def __init__(self, failures, code=503):
+        self.calls, self.failures, self.code = 0, failures, code
+
+    def generate_content(self, model, contents):
+        from google.genai import errors
+
+        self.calls += 1
+        if self.calls <= self.failures:
+            raise errors.ServerError(self.code, {"error": {"message": "busy"}})
+
+        class R:
+            text = "ok"
+
+        return R()
+
+
+def _real_generate(monkeypatch, models):
+    monkeypatch.setattr(main, "LLM_RETRY_BASE_SECONDS", 0)
+    monkeypatch.setattr(main, "get_llm_client", lambda: type("C", (), {"models": models})())
+    return main.generate
+
+
+def test_generate_retries_transient_errors(monkeypatch):
+    models = _FakeModels(failures=2)
+    monkeypatch.undo()  # drop the autouse fake so the real generate runs
+    real = _real_generate(monkeypatch, models)
+    assert real("hi") == "ok"
+    assert models.calls == 3
+
+
+def test_generate_gives_503_after_retries_exhausted(monkeypatch):
+    from fastapi import HTTPException
+
+    models = _FakeModels(failures=99)
+    monkeypatch.undo()
+    real = _real_generate(monkeypatch, models)
+    with pytest.raises(HTTPException) as e:
+        real("hi")
+    assert e.value.status_code == 503
+    assert models.calls == main.LLM_RETRIES + 1

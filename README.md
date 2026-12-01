@@ -6,7 +6,7 @@ Citewell lets you upload a document (PDF, DOCX or TXT), ask questions about it u
 
 ## Stack
 
-- Backend: FastAPI, ChromaDB (in-memory, default embedder), LangChain text splitters, pypdf, python-docx, Google Gemini (`gemini-2.5-flash`)
+- Backend: FastAPI, ChromaDB (in-memory, default embedder), LangChain text splitters, pypdf, python-docx, Google Gemini (`gemini-3.5-flash-lite`)
 - Frontend: React 19, TypeScript, Vite, Tailwind CSS 4, Axios
 
 ## Setup
@@ -34,7 +34,7 @@ API docs: http://127.0.0.1:8000/docs
 | Variable | Default | Purpose |
 |---|---|---|
 | `GEMINI_API_KEY` | required | Gemini API key |
-| `GEMINI_MODEL` | `gemini-2.5-flash` | Model name |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Model name |
 | `CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Comma-separated allowed origins |
 | `MAX_UPLOAD_MB` | `10` | Upload size limit |
 | `MAX_SUMMARY_CHARS` | `100000` | Longest document `/summarize` accepts |

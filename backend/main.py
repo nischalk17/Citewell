@@ -1,6 +1,7 @@
 import logging
 import os
 import tempfile
+import time
 import uuid
 from pathlib import Path
 
@@ -11,6 +12,7 @@ from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from google import genai
+from google.genai import errors as genai_errors
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from pypdf import PdfReader
 
@@ -22,7 +24,7 @@ load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 # ---------------------------------------------------------------------------
 # Configuration (all overridable through environment variables)
 # ---------------------------------------------------------------------------
-MODEL_NAME = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+MODEL_NAME = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 CORS_ORIGINS = [
     o.strip()
     for o in os.getenv(
@@ -33,6 +35,8 @@ CORS_ORIGINS = [
 MAX_UPLOAD_BYTES = int(os.getenv("MAX_UPLOAD_MB", "10")) * 1024 * 1024
 MAX_SUMMARY_CHARS = int(os.getenv("MAX_SUMMARY_CHARS", "100000"))
 MAX_K = 10
+LLM_RETRIES = int(os.getenv("LLM_RETRIES", "3"))
+LLM_RETRY_BASE_SECONDS = 1.0
 ALLOWED_EXTENSIONS = {".pdf", ".docx", ".txt"}
 COLLECTION_NAME = "citewell"
 
@@ -138,15 +142,32 @@ def ingest_file(data: bytes, filename: str, suffix: str) -> dict:
 # ---------------------------------------------------------------------------
 # LLM helpers
 # ---------------------------------------------------------------------------
+def _is_transient(exc: Exception) -> bool:
+    """Rate limits (429) and server-side errors (5xx) are worth retrying."""
+    code = getattr(exc, "code", None)
+    return isinstance(exc, genai_errors.APIError) and (code == 429 or (code or 0) >= 500)
+
+
 def generate(prompt: str) -> str:
-    try:
-        response = get_llm_client().models.generate_content(model=MODEL_NAME, contents=prompt)
-    except HTTPException:
-        raise
-    except Exception:
-        logger.exception("LLM request failed")
-        raise HTTPException(status_code=502, detail="The language model request failed.")
-    return (response.text or "").strip()
+    client = get_llm_client()
+    for attempt in range(LLM_RETRIES + 1):
+        try:
+            response = client.models.generate_content(model=MODEL_NAME, contents=prompt)
+            return (response.text or "").strip()
+        except Exception as exc:
+            if _is_transient(exc) and attempt < LLM_RETRIES:
+                delay = LLM_RETRY_BASE_SECONDS * 2**attempt
+                logger.warning("Transient LLM error (%s); retrying in %.0fs", exc, delay)
+                time.sleep(delay)
+                continue
+            logger.exception("LLM request failed")
+            status = 503 if _is_transient(exc) else 502
+            detail = (
+                "The language model is busy. Please try again shortly."
+                if status == 503
+                else "The language model request failed."
+            )
+            raise HTTPException(status_code=status, detail=detail)
 
 
 def summarize(text: str) -> str:
