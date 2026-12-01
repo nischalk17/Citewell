@@ -27,15 +27,16 @@ class FakeEmbedder:
 
 
 class FakeLLM:
-    """Records every prompt and returns a canned answer."""
+    """Records every prompt and returns a canned answer (or whatever `reply_fn` decides)."""
 
     def __init__(self, reply="FAKE-ANSWER"):
         self.reply = reply
+        self.reply_fn = None
         self.prompts: list[str] = []
 
     def generate(self, prompt):
         self.prompts.append(prompt)
-        return self.reply
+        return self.reply_fn(prompt) if self.reply_fn else self.reply
 
 
 @pytest.fixture
@@ -43,9 +44,11 @@ def settings(tmp_path):
     return Settings(
         _env_file=None,
         chroma_dir=str(tmp_path / "chroma"),
+        cache_dir=str(tmp_path / "cache"),
         rate_limit_per_minute=0,
         app_api_key="",
         gemini_api_key="test",
+        min_relevance=0.0,  # gate tests turn it on explicitly
     )
 
 
@@ -56,8 +59,8 @@ def llm():
 
 @pytest.fixture
 def make_client(llm):
-    def _make(settings):
-        return TestClient(create_app(settings, llm=llm, embedder=FakeEmbedder()))
+    def _make(settings, **kw):
+        return TestClient(create_app(settings, llm=llm, embedder=FakeEmbedder(), **kw))
 
     return _make
 

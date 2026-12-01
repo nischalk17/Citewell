@@ -25,10 +25,24 @@ class Settings(BaseSettings):
     max_k: int = 10
     collection_name: str = "citewell"
     chroma_dir: str = str(PROJECT_ROOT / "data" / "chroma")
+    cache_dir: str = str(PROJECT_ROOT / "data" / "cache")
+
+    # Abstention gate: if the best retrieved chunk's cosine similarity is below this, the model is
+    # not called and the answer is "not present". PROVISIONAL: calibrate on the evaluation set (E2).
+    # 0 disables the gate.
+    min_relevance: float = 0.2
+
+    # Summarisation: documents longer than `summary_single_pass_chars` are summarised map-reduce.
+    summary_single_pass_chars: int = 30_000
+    summary_section_chars: int = 20_000
+    summary_workers: int = 4
+    max_summary_chars: int = 2_000_000
+
+    # Claim verification (opt-in per request)
+    max_verify_claims: int = 8
 
     # Limits
     max_upload_mb: int = 10
-    max_summary_chars: int = 100_000
     max_question_chars: int = 2_000
     max_translate_chars: int = 20_000
 

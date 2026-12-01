@@ -1,4 +1,4 @@
-"""Vector store: persistence, per-document scoping and similarity search."""
+"""Vector store: persistence, per-document scoping, provenance and similarity search."""
 
 from dataclasses import dataclass
 
@@ -13,10 +13,26 @@ class EmbedderMismatch(RuntimeError):
 
 
 @dataclass(frozen=True)
+class ChunkRecord:
+    """A chunk plus where it came from. `page` is None for formats without pages (txt, docx).
+
+    `start`/`end` are character offsets into that page's (or the document's) extracted text.
+    """
+
+    text: str
+    page: int | None
+    start: int
+    end: int
+
+
+@dataclass(frozen=True)
 class RetrievedChunk:
     text: str
     chunk_index: int
     score: float  # cosine similarity in [-1, 1]; higher is closer
+    page: int | None = None
+    start: int = 0
+    end: int = 0
 
 
 class VectorStore:
@@ -35,13 +51,22 @@ class VectorStore:
                 "Use a different CHROMA_DIR/COLLECTION_NAME or re-ingest your documents."
             )
 
-    def add_document(self, doc_id: str, filename: str, chunks: list[str]) -> None:
+    def add_document(self, doc_id: str, filename: str, chunks: list[ChunkRecord]) -> None:
+        texts = [c.text for c in chunks]
         self._collection.add(
             ids=[f"{doc_id}:{i}" for i in range(len(chunks))],
-            documents=chunks,
-            embeddings=self.embedder.embed(chunks),
+            documents=texts,
+            embeddings=self.embedder.embed(texts),
             metadatas=[
-                {"doc_id": doc_id, "chunk_index": i, "filename": filename} for i in range(len(chunks))
+                {
+                    "doc_id": doc_id,
+                    "chunk_index": i,
+                    "filename": filename,
+                    "page": c.page or 0,  # Chroma metadata cannot hold None; 0 means "no pages"
+                    "start": c.start,
+                    "end": c.end,
+                }
+                for i, c in enumerate(chunks)
             ],
         )
 
@@ -54,21 +79,39 @@ class VectorStore:
         if not res["documents"] or not res["documents"][0]:
             return []
         return [
-            RetrievedChunk(text=doc, chunk_index=meta["chunk_index"], score=1.0 - dist)
+            RetrievedChunk(
+                text=doc,
+                chunk_index=meta["chunk_index"],
+                score=1.0 - dist,
+                page=meta.get("page") or None,  # .get: data stored before M3 has no provenance
+                start=meta.get("start", 0),
+                end=meta.get("end", 0),
+            )
             for doc, meta, dist in zip(
                 res["documents"][0], res["metadatas"][0], res["distances"][0], strict=True
             )
         ]
 
     def get_text(self, doc_id: str) -> str | None:
-        """Full document text in original order, or None if the document is unknown."""
+        """Document text in original order with chunk overlap removed, or None if unknown."""
         data = self._collection.get(where={"doc_id": doc_id}, include=["documents", "metadatas"])
         if not data["ids"]:
             return None
         ordered = sorted(
             zip(data["metadatas"], data["documents"], strict=True), key=lambda x: x[0]["chunk_index"]
         )
-        return "\n".join(doc for _, doc in ordered)
+        pieces: list[str] = []
+        prev_page, prev_end = None, 0
+        for meta, text in ordered:
+            page, start, end = meta.get("page", 0), meta.get("start", 0), meta.get("end", 0)
+            same_page = page == prev_page
+            if same_page and start < prev_end:
+                text = text[prev_end - start :]  # drop the part already emitted
+            if text:
+                pieces.append(text)
+            prev_end = max(end, prev_end) if same_page else end
+            prev_page = page
+        return "\n".join(pieces)
 
     def has(self, doc_id: str) -> bool:
         return bool(self._collection.get(where={"doc_id": doc_id}, limit=1)["ids"])

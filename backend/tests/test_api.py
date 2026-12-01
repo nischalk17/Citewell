@@ -10,7 +10,7 @@ def test_upload_returns_doc_id_and_integer_count(client):
     assert r.status_code == 200
     body = r.json()
     assert isinstance(body["chunks_created"], int) and body["chunks_created"] > 0
-    assert len(body["doc_id"]) == 32
+    assert len(body["doc_id"]) == 32 and body["pages"] == 1
 
 
 def test_ask_is_scoped_to_its_document(client, llm):
@@ -18,7 +18,7 @@ def test_ask_is_scoped_to_its_document(client, llm):
     b = upload(client, "b.txt", b"Quantum chromodynamics describes quarks. " * 30).json()
     assert a["doc_id"] != b["doc_id"]
     r = client.post("/ask", data={"question": "what describes quarks", "doc_id": b["doc_id"]})
-    assert r.status_code == 200 and r.json() == {"answer": "FAKE-ANSWER"}
+    assert r.status_code == 200 and r.json()["answer"] == "FAKE-ANSWER"
     assert "zebra" not in llm.prompts[-1] and "quarks" in llm.prompts[-1]
 
 
@@ -28,7 +28,8 @@ def test_ask_unknown_doc_is_404(client):
 
 def test_summarize_translate_and_delete(client):
     d = upload(client, "a.txt", b"Water boils at 100 degrees Celsius. " * 20).json()
-    assert client.post("/summarize", data={"doc_id": d["doc_id"]}).json() == {"summary": "FAKE-ANSWER"}
+    s = client.post("/summarize", data={"doc_id": d["doc_id"]}).json()
+    assert s["summary"] == "FAKE-ANSWER"
     assert client.post("/translate", data={"text": "hello"}).json() == {"nepali_translation": "FAKE-ANSWER"}
     assert client.delete(f"/documents/{d['doc_id']}").status_code == 200
     assert client.post("/ask", data={"question": "q", "doc_id": d["doc_id"]}).status_code == 404
@@ -36,7 +37,7 @@ def test_summarize_translate_and_delete(client):
     assert client.post("/summarize", data={"doc_id": d["doc_id"]}).status_code == 404
 
 
-def test_summarize_rejects_overlong_documents(settings, make_client):
+def test_summarize_rejects_absurdly_long_documents(settings, make_client):
     settings.max_summary_chars = 50
     c = make_client(settings)
     d = upload(c, "a.txt", b"word " * 200).json()
@@ -92,3 +93,7 @@ def test_llm_errors_map_to_http_codes(settings, make_client, llm):
     for exc, code in [(LLMUnavailable, 503), (LLMError, 502), (LLMNotConfigured, 500)]:
         llm.generate = lambda p, exc=exc: (_ for _ in ()).throw(exc("x"))
         assert c.post("/ask", data={"question": "q", "doc_id": d["doc_id"]}).status_code == code
+        assert (
+            c.post("/ask", data={"question": "q", "doc_id": d["doc_id"], "verify": "true"}).status_code
+            == code
+        )
