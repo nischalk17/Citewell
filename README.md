@@ -2,7 +2,7 @@
 
 Citewell lets you upload a document (PDF, DOCX or TXT), ask questions about it using retrieval-augmented generation (RAG), summarize it, and translate answers into Nepali.
 
-> **Status: early prototype.** Answers do not yet include citations. See [ENHANCEMENT_ROADMAP.md](ENHANCEMENT_ROADMAP.md) for the plan and [PROJECT_ANALYSIS.md](PROJECT_ANALYSIS.md) for the audit.
+> **Status: early prototype.** Answers carry numbered, page-aware source citations, an abstention gate and optional claim verification; none of these has been evaluated on a labelled dataset yet. See [ENHANCEMENT_ROADMAP.md](ENHANCEMENT_ROADMAP.md) for the plan and [PROJECT_ANALYSIS.md](PROJECT_ANALYSIS.md) for the audit.
 
 ## Stack
 
@@ -17,6 +17,7 @@ backend/
   embedding.py   Embedder interface + default   retrieval.py  persistent vector store, per-doc scoping
   ingestion.py   parse -> chunk -> store        prompts.py    prompt building + delimiter hardening
   security.py    API-key check, rate limiter    api.py        routes and error mapping (create_app)
+  verification.py claim checks (LLM judge)      summarize.py  map-reduce summaries + on-disk cache
   main.py        `app = create_app()`           tests/        offline tests (fake LLM + fake embedder)
 frontend/src/
   api.ts  hooks/useDocumentSession.ts  components/*
@@ -67,7 +68,12 @@ All backend settings are environment variables (or in `.env`); see `backend/conf
 | `DEFAULT_K` / `MAX_K` | `3` / `10` | Chunks retrieved per question |
 | `CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Comma-separated allowed origins |
 | `MAX_UPLOAD_MB` | `10` | Upload size limit |
-| `MAX_SUMMARY_CHARS` | `100000` | Longest document `/summarize` accepts |
+| `MIN_RELEVANCE` | `0.2` | Abstention gate: if the best chunk's cosine similarity is below this, the model is not called. **Provisional**; calibrate on an evaluation set. `0` disables |
+| `SUMMARY_SINGLE_PASS_CHARS` | `30000` | Longer documents are summarised map-reduce |
+| `SUMMARY_SECTION_CHARS` / `SUMMARY_WORKERS` | `20000` / `4` | Map-step section size and parallelism |
+| `MAX_SUMMARY_CHARS` | `2000000` | Longest document `/summarize` accepts |
+| `MAX_VERIFY_CLAIMS` | `8` | Claims checked per answer when `verify=true` |
+| `CACHE_DIR` | `data/cache` | Summary cache (per document and model) |
 | `APP_API_KEY` | empty (auth off) | If set, all endpoints except `/health` require header `X-API-Key` |
 | `RATE_LIMIT_PER_MINUTE` | `30` | Per client (API key or IP), in memory per process; `0` disables |
 | `VITE_API_URL` (frontend) | `http://127.0.0.1:8000` | Backend URL |
@@ -79,12 +85,14 @@ Changing the embedder on an existing `CHROMA_DIR` is refused at startup (vectors
 
 | Endpoint | Form fields | Returns |
 |---|---|---|
-| `POST /upload` | `file` | `doc_id`, `filename`, `chunks_created`, `word_count` |
-| `POST /ask` | `doc_id`, `question`, `k` (1-10, default 3) | `answer` |
-| `POST /summarize` | `doc_id` | `summary` |
+| `POST /upload` | `file` | `doc_id`, `filename`, `chunks_created`, `word_count`, `pages` |
+| `POST /ask` | `doc_id`, `question`, `k` (1-10, default 3), `verify` (bool, default false) | see below |
+| `POST /summarize` | `doc_id` | `summary`, `cached`, `llm_calls` |
 | `POST /translate` | `text` | `nepali_translation` |
 | `DELETE /documents/{doc_id}` | - | `deleted` |
 | `GET /health` | - | `status` |
+
+`/ask` returns `answer`, `answerable`, `abstained_by` (`"retrieval_gate"`, `"model"` or `null`), `top_score`, `sources` (ranked; each has `id`, `page`, `start`, `end`, `score`, `text`; `start`/`end` are character offsets into that page's extracted text, and `page` is `null` for txt/docx), `cited` (source ids the answer references) and `verification` (per-claim `supported` / `unsupported` / `uncited`, only when `verify=true`). Source `id` is the number the model was told to cite, so `[2]` in the answer is `sources[1]`.
 
 Each upload gets its own `doc_id`; questions only search that document. Errors return JSON `{"detail": "..."}`: 401 bad API key, 404 unknown document, 413 too large, 415 wrong type, 422 invalid/unreadable/empty, 429 rate limited (with `Retry-After`), 502 model error, 503 model overloaded after retries.
 
@@ -106,9 +114,10 @@ Uploaded documents are untrusted. Prompts delimit document text, strip look-alik
 ## Known limitations
 
 - Scanned/image-only PDFs are rejected (no OCR).
-- Summaries are single-pass and limited by `MAX_SUMMARY_CHARS`.
+- Claim verification uses the same model family as the answer (an LLM judge), so it can share its blind spots. It is unvalidated until measured against human labels. An NLI verifier is planned, not implemented.
+- Chunks never span a page break, so a fact split across two pages can be missed.
+- Citations are the model's own `[n]` markers; the gate threshold and the verifier are unevaluated.
 - Auth is a single shared key and the rate limiter is per process; neither is multi-user auth.
-- Answers show no sources yet.
 - Nepali translation is a plain prompt and has not been evaluated.
 
 ## License

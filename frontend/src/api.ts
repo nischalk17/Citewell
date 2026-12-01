@@ -28,6 +28,7 @@ export interface UploadResult {
   filename: string;
   chunks_created: number;
   word_count: number;
+  pages: number;
 }
 
 function form(fields: Record<string, string | Blob>): FormData {
@@ -40,9 +41,39 @@ export async function uploadDocument(file: File): Promise<UploadResult> {
   return (await http.post<UploadResult>("/upload", form({ file }))).data;
 }
 
-export async function askQuestion(docId: string, question: string, k = 3): Promise<string> {
-  const body = form({ doc_id: docId, question, k: String(k) });
-  return (await http.post<{ answer: string }>("/ask", body)).data.answer;
+export interface Source {
+  id: number;
+  page: number | null;
+  start: number;
+  end: number;
+  score: number;
+  text: string;
+}
+
+export interface ClaimCheck {
+  text: string;
+  citations: number[];
+  status: "supported" | "unsupported" | "uncited";
+}
+
+export interface AskResult {
+  answer: string;
+  answerable: boolean;
+  abstained_by: "retrieval_gate" | "model" | null;
+  sources: Source[];
+  cited: number[];
+  top_score: number;
+  verification: ClaimCheck[] | null;
+}
+
+export async function askQuestion(
+  docId: string,
+  question: string,
+  verify = false,
+  k = 3,
+): Promise<AskResult> {
+  const body = form({ doc_id: docId, question, k: String(k), verify: String(verify) });
+  return (await http.post<AskResult>("/ask", body)).data;
 }
 
 export async function summarizeDocument(docId: string): Promise<string> {

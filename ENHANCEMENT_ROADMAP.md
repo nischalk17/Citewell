@@ -11,7 +11,8 @@ IDs refer to the enhancement tables in the analysis (F = functional, T = technic
 | M0 | Done (key rotated by owner) |
 | M1 | **Done.** Verified end to end against the live Gemini API. This also found a retired default model and 503 overloads, now fixed. |
 | M2 | **Done** (2.1–2.8). 54 backend tests, 99% coverage on `ingestion` + `retrieval`; 12 frontend tests; CI workflow added but **not yet run on GitHub**. Live injection corpus: 12/12 resisted on `gemini-3.5-flash-lite` (small, mild corpus; not a security guarantee). |
-| M3–M5 | Not started |
+| M3 | **Core done** (3.1–3.5b): page/offset provenance, sources + citations, abstention gate, map-reduce summaries with cache, LLM-based claim verifier. **Deferred on purpose:** NLI verifier backend (needs a heavy model dependency; add it when the harness exists to justify it), hybrid retrieval (3.6), multi-turn chat (3.7), OCR (3.8). 80 backend tests, 15 frontend tests. Gate threshold (0.2) is provisional and verifier quality is unmeasured: both need the E2 dataset. |
+| M4–M5 | Not started |
 
 Deviations from the plan: rate limiting is a small in-memory limiter instead of `slowapi` (no new dependency; per process only); auth is one optional shared key, not OAuth.
 
