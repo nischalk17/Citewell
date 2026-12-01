@@ -107,6 +107,10 @@ RUN_LIVE=1 pytest -m live -s                             # optional: injection c
 
 CI (`.github/workflows/ci.yml`) runs all of the above except the live test.
 
+## Evaluation set
+
+`eval/` holds a 12-document corpus (papers, NIST reports, contracts), tooling to label questions against it, and machine-drafted questions awaiting human review. It is for the citation-fidelity and abstention studies in the roadmap. No result has been produced from it yet. See [eval/README.md](eval/README.md).
+
 ## Prompt-injection hardening
 
 Uploaded documents are untrusted. Prompts delimit document text, strip look-alike delimiter tags from it, and instruct the model to treat it as data. The offline tests prove delimiters cannot be forged. Whether the *model* resists is empirical: the live test runs a 12-attack corpus (`backend/tests/injection_corpus.py`). Last result with `gemini-3.5-flash-lite`: 12/12 resisted, 12/12 still answered correctly. This is a small, mild corpus on one model, so read it as "no failures observed", not "secure".
@@ -122,4 +126,4 @@ Uploaded documents are untrusted. Prompts delimit document text, strip look-alik
 
 ## License
 
-No license file is included yet.
+MIT. See [LICENSE](LICENSE). The evaluation documents in `eval/` are third-party works under their own licences; see `eval/README.md`.

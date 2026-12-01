@@ -23,3 +23,9 @@ chroma_db/
 .DS_Store
 Thumbs.db
 data/
+
+# Evaluation corpus: third-party files are fetched by eval/scripts/fetch_documents.py, not committed
+eval/documents/*
+!eval/documents/.gitkeep
+eval/runs/*
+!eval/runs/.gitkeep
