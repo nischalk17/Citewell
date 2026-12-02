@@ -4,6 +4,24 @@ Citewell lets you upload a document (PDF, DOCX or TXT), ask questions about it u
 
 > **Status: early prototype.** Answers carry numbered, page-aware source citations, an abstention gate and optional claim verification; none of these has been evaluated on a labelled dataset yet. See [ENHANCEMENT_ROADMAP.md](ENHANCEMENT_ROADMAP.md) for the plan and [PROJECT_ANALYSIS.md](PROJECT_ANALYSIS.md) for the audit.
 
+<p align="center">
+  <img src="docs/images/home.png" alt="Citewell home screen, light theme" width="49%">
+  <img src="docs/images/home-dark.png" alt="Citewell home screen, dark theme" width="49%">
+</p>
+
+## Screenshots
+
+Captured from the running app on the public NIST AI RMF 1.0 report (48 pages). The answer is a real model response.
+
+| | |
+|---|---|
+| ![Verified answer with page-level sources](docs/images/03-answer-verified.png) | ![Abstention](docs/images/04-abstention.png) |
+| Cited answer, claim check and sources (page and relevance) | Question the document does not answer: the model declines |
+
+![Map-reduce summary](docs/images/05-summary.png)
+
+Dark theme: [answer](docs/images/03-answer-verified-dark.png), [abstention](docs/images/04-abstention-dark.png), [summary](docs/images/05-summary-dark.png).
+
 ## Stack
 
 - Backend: FastAPI, ChromaDB (persistent, cosine similarity), pydantic-settings, LangChain text splitters, pypdf, python-docx, Google Gemini (`gemini-3.5-flash-lite`)

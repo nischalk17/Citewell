@@ -3,7 +3,7 @@ import Navbar from "./Navbar";
 
 function App() {
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-100 via-purple-100 to-pink-100 flex justify-center items-start py-24 px-4">
+    <div className="min-h-screen bg-paper text-ink flex justify-center items-start pt-28 pb-16 px-4">
       <Navbar />
       <DocumentWorkspace />
     </div>

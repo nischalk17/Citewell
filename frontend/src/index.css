@@ -1,1 +1,71 @@
 @import "tailwindcss";
+
+/* Citewell palette: navy ink on cream paper, coral reserved for citations and the main action.
+   Status colours (supported / uncited / unsupported) are deliberately NOT brand colours. */
+:root {
+  --paper: #faf6ee;
+  --surface: #ffffff;
+  --line: #e6dfd0;
+  --ink: #14213d;
+  --muted: #414a5e;
+  --accent: #d94f3b;
+  --accent-hover: #c2402d;
+  --accent-soft: #fbe4df;
+  --ok-bg: #dcf2e3;
+  --ok-fg: #14532d;
+  --warn-bg: #fdf0c9;
+  --warn-fg: #713f12;
+  --bad-bg: #fbdcdc;
+  --bad-fg: #7f1d1d;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #0e1626;
+    --surface: #17223a;
+    --line: #2a3957;
+    --ink: #f3eee2;
+    --muted: #a3adc2;
+    --accent: #ef6a55;
+    --accent-hover: #f58270;
+    --accent-soft: #3a2a30;
+    --ok-bg: #12331f;
+    --ok-fg: #a7e3bd;
+    --warn-bg: #3b2f0c;
+    --warn-fg: #f3d98a;
+    --bad-bg: #3d1a1a;
+    --bad-fg: #f5b5b5;
+  }
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-ok-bg: var(--ok-bg);
+  --color-ok-fg: var(--ok-fg);
+  --color-warn-bg: var(--warn-bg);
+  --color-warn-fg: var(--warn-fg);
+  --color-bad-bg: var(--bad-bg);
+  --color-bad-fg: var(--bad-fg);
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: ui-serif, Georgia, "Times New Roman", serif;
+}
+
+button,
+input,
+label,
+summary,
+nav,
+h1 {
+  font-family: ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+}

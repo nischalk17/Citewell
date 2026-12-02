@@ -26,13 +26,13 @@ export default function AskForm({ busy, asking, onAsk }: Props) {
           placeholder="Ask a question..."
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
-          className="flex-1 border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring focus:ring-blue-400"
+          className="flex-1 border border-line bg-surface rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-accent"
         />
-        <Button type="submit" color="green" disabled={disabled}>
+        <Button type="submit" variant="accent" disabled={disabled}>
           {asking ? "Asking..." : "Ask"}
         </Button>
       </div>
-      <label className="flex items-center gap-2 text-sm text-gray-700">
+      <label className="flex items-center gap-2 text-sm text-muted">
         <input type="checkbox" checked={verify} onChange={(e) => setVerify(e.target.checked)} />
         Verify each claim against its cited source (slower, uses extra model calls)
       </label>
